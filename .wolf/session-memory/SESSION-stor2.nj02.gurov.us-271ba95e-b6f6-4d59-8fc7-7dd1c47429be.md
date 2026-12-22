@@ -1,0 +1,1 @@
+- 2026-12-22: Installed OMP in the container, applied MAR keys, logged GitHub as ggurov, added /repos picker, OMP usage/harness; dry-run remains ON and no model prompt was sent.

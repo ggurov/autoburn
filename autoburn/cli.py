@@ -31,6 +31,7 @@ DEFAULT_MODELS = {
     "cursor": "grok-4.7",
     "zai": "glm-5.4",
     "gemini": "gemini-3-pro",
+    "omp": "zai/glm-5.3-flash",
 }
 
 DEFAULT_HARNESS = {
@@ -42,6 +43,7 @@ DEFAULT_HARNESS = {
     "cursor": "grok",
     "zai": "claude",
     "gemini": "antigravity",
+    "omp": "omp",
 }
 
 HARNESS_BINARY = {
@@ -53,6 +55,7 @@ HARNESS_BINARY = {
     "cursor": "grok",
     "zai": "claude",
     "gemini": "antigravity",
+    "omp": "omp",
 }
 
 
@@ -94,6 +97,8 @@ def _account_env(settings: Settings, account) -> dict[str, str]:
     except ProviderUnavailable:
         key = None
     provider = account["provider"]
+    if provider == "omp":
+        env["PI_CODING_AGENT_DIR"] = str(settings.omp_agent_dir)
     if key and provider == "command-code":
         env["COMMAND_CODE_API_KEY"] = key
     elif key and provider == "cursor":
@@ -652,6 +657,14 @@ def _doctor(settings: Settings, db: DB) -> list[tuple[str, str]]:
             checks.append(("warn", f"{prefix}: {provider.usage_note}"))
         if not provider.supports_execution:
             checks.append(("warn", f"{prefix}: execution disabled ({provider.usage_note})"))
+        if provider.name == "omp":
+            if not settings.omp_agent_dir.is_dir():
+                checks.append(("fail", f"{prefix}: OMP agent dir {settings.omp_agent_dir} is missing"))
+            else:
+                checks.append(("ok", f"{prefix}: OMP agent dir {settings.omp_agent_dir}"))
+            omp_env = settings.omp_agent_dir / ".env"
+            if omp_env.exists() and (omp_env.stat().st_mode & 0o077):
+                checks.append(("fail", f"{prefix}: {omp_env} is group/world readable"))
     repos = db.q("SELECT * FROM repos")
     for repo in repos:
         mapped = db.q("SELECT * FROM repo_accounts WHERE repo_id = ?", (int(repo["id"]),))

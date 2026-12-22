@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>GitHub repositories</h2>
+
+{% if saved is not none %}<div class="notice">Saved {{ saved }} repository selection(s).</div>{% endif %}
+{% if error %}<div class="notice warn">{{ error }}</div>{% endif %}
+
+{% if not github_connected %}
+  <div class="notice warn">
+    GitHub is not connected. In the container shell run:<br>
+    <code>autoburn github login</code> or <code>printf '%s\n' "$TOKEN" | autoburn github login --token-stdin</code>.
+    The token is stored 0600 and is never rendered in this page.
+  </div>
+{% else %}
+  <p class="muted">Connected as <strong>{{ github_login or "unknown" }}</strong>. Only read access is used by autoburn.
+    Pick repositories and the subscriptions allowed to burn allowance on them.</p>
+  {% if github_error %}<div class="notice bad">{{ github_error }}</div>{% endif %}
+  {% if not accounts %}
+    <div class="notice warn">No enabled accounts. Add one with <code>autoburn account add omp --name omp-zai --model zai/glm-5.3-flash</code>, then enable it. Repositories can be saved now and assigned later.</div>
+  {% endif %}
+
+  <form method="post" action="/repos/select">
+    <table>
+      <tr><th>schedule</th><th>repository</th><th>branch</th><th>allowed subscriptions</th><th>status</th></tr>
+      {% for repo in github_repos %}
+        {% set row = configured.get(repo.full_name) %}
+        {% set selected = repo_accounts.get(repo.full_name, []) %}
+        <tr>
+          <td><input type="checkbox" name="repos" value="{{ repo.full_name }}" {% if row %}checked{% endif %}></td>
+          <td>
+            <a href="{{ repo.html_url }}" target="_blank" rel="noreferrer">{{ repo.full_name }}</a>
+            {% if repo.private %}<span class="badge">private</span>{% endif %}
+            {% if repo.fork %}<span class="badge">fork</span>{% endif %}
+            {% if repo.archived %}<span class="badge state-waiting">archived</span>{% endif %}
+          </td>
+          <td><input type="text" name="ref:{{ repo.full_name }}" value="{{ row.default_ref if row else repo.default_branch }}" size="12"></td>
+          <td>
+            <select multiple name="accounts:{{ repo.full_name }}" size="3">
+              {% for account in accounts %}
+                <option value="{{ account.name }}" {% if account.name in selected %}selected{% endif %}>{{ account.name }} · {{ account.model }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            {% if row and row.account_count %}
+              <span class="badge state-working">scheduled</span>
+              {{ row.account_count }} account(s)
+            {% elif row %}
+              <span class="badge state-waiting">no accounts</span>
+            {% else %}
+              <span class="muted">not scheduled</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">No repositories returned. Check the token's repository access.</td></tr>
+      {% endfor %}
+    </table>
+    <p><label><input type="checkbox" name="replace" checked> replace existing subscription allowlists for the selected repositories</label></p>
+    <p><button type="submit">Save scheduling selection</button></p>
+  </form>
+{% endif %}
+
+<h2>scheduled repositories</h2>
+<table>
+  <tr><th>repository</th><th>ref</th><th>accounts</th><th>last reviewed</th><th>action</th></tr>
+  {% for slug, row in configured.items() %}
+    <tr>
+      <td>{{ slug }}</td>
+      <td>{{ row.default_ref }}</td>
+      <td>{{ repo_accounts.get(slug, [])|join(", ") or "(none)" }}</td>
+      <td>{{ (row.last_reviewed_sha or "-")[:12] }}</td>
+      <td>
+        {% if row.account_count %}
+          <form method="post" action="/repos/{{ row.id }}/disable">
+            <button type="submit">stop scheduling</button>
+          </form>
+        {% else %}<span class="muted">paused</span>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">no repositories configured</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

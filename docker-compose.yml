@@ -20,6 +20,9 @@ services:
       AUTOBURN_CONFIG: /config
       AUTOBURN_HOST: 0.0.0.0
       AUTOBURN_PORT: "8765"
+      AUTOBURN_OMP_HOME: /data/omp-home
+      AUTOBURN_OMP_AGENT_DIR: /data/omp-home/.omp/agent
+      PI_CODING_AGENT_DIR: /data/omp-home/.omp/agent
       TZ: UTC
     healthcheck:
       test:

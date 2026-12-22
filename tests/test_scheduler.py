@@ -6,7 +6,7 @@ from autoburn import demo
 from autoburn.clock import Clock
 from autoburn.db import DB
 from autoburn.scheduler import Scheduler
-from autoburn.util import iso
+from autoburn.util import iso, utc_now
 
 
 def _scheduler(settings):
@@ -240,3 +240,43 @@ def test_recovery_blocks_blind_rerun_and_resume_is_explicit(settings):
     assert ok
     scheduler.run_once()
     assert db.one("SELECT state FROM jobs WHERE id=?", (job_id,))["state"] == "done"
+
+
+def test_usage_reader_can_create_missing_windows(settings, db, monkeypatch):
+    from autoburn.providers.base import UsageMeter
+    from autoburn.scheduler import Scheduler
+
+    pool_id = db.save(
+        "INSERT INTO pools(name, provider, created_at) VALUES ('omp-pool', 'omp', ?)",
+        (iso(utc_now()),),
+    )
+    db.save(
+        "INSERT INTO accounts(name, provider, harness, model, pool_id, enabled, opt_in, "
+        "paid_fallback_disabled, home_dir, models_json, created_at) VALUES "
+        "('omp-test', 'omp', 'omp', 'zai/glm-5.3-flash', ?, 1, 1, 1, '/tmp', '[]', ?)",
+        (pool_id, iso(utc_now())),
+    )
+
+    class FakeProvider:
+        name = "omp"
+        supports_usage = True
+        usage_note = "test"
+
+        def read_usage(self, *args, **kwargs):
+            return [
+                UsageMeter(
+                    kind="weekly",
+                    unit="credits",
+                    used=1,
+                    remaining=9,
+                    limit=10,
+                    reset_at=None,
+                )
+            ]
+
+    monkeypatch.setattr("autoburn.scheduler.get_provider", lambda name: FakeProvider())
+    scheduler = Scheduler(db, settings)
+    errors = scheduler.refresh_usage()
+    assert errors == []
+    window = db.one("SELECT * FROM windows WHERE pool_id = ? AND kind = 'weekly'", (pool_id,))
+    assert window is not None and float(window["limit_amount"]) == 10.0

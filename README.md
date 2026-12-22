@@ -38,8 +38,23 @@ autoburn plan --explain
 autoburn enable --account opencode-1
 ```
 
-Dashboard: <http://127.0.0.1:8765/> · health:
+Dashboard: <http://127.0.0.1:8765/> · repository picker:
+<http://127.0.0.1:8765/repos> · health:
 <http://127.0.0.1:8765/healthz>.
+
+The image ships OMP. Apply MAR's keys inside the container, then create an OMP
+route and pick repositories in the browser:
+
+```sh
+umask 077
+curl -fsSL "http://mar.nj02.gurov.us/config.sh?memory=on" | sh
+autoburn account add omp --name omp-zai --pool zai \
+  --model zai/glm-5.3-flash --models zai/glm-5.3-flash
+autoburn enable --account omp-zai --yes
+```
+
+Keep `autoburn dry-run on` until you have chosen repositories and confirmed
+the model is subscription-backed.
 
 Credential-free tour (local Git fixture, simulated providers, virtual clock):
 
@@ -53,10 +68,11 @@ autoburn serve
 
 | Check | Result |
 | --- | --- |
-| Test suite | 33 passed (`python -m pytest`) |
+| Test suite | 41 passed (`python -m pytest`) |
 | Demo | 17/17 scenarios pass, report at `/data/demo/report.md` |
 | Compose build + health | verified locally |
-| Live provider runs | **not tested** — no real allowance was spent |
+| OMP config | MAR keys applied in the container; `omp usage` read for Z.ai |
+| Live provider runs | **no model prompt sent**; no real allowance spent |
 
 The scheduler case from the specification is asserted directly: 40 credits
 left − 12 forecast − 5 reserve − 3 committed = 20 available; a 5-hour cap of
@@ -75,6 +91,7 @@ start by 16:50 UTC.
 | Cursor / The X Subscription | dashboard; manual import | `grok -p` | no |
 | Z.ai GLM Coding Plan | subscription page; manual import | Claude Code with Z.ai env | no |
 | Google Gemini / Antigravity | interactive `/usage`; manual import | disabled (no documented headless route) | no |
+| OMP 19.8.9 (MAR keys) | `omp usage --json --provider <id>` | `omp -p` | usage read in container; no model prompt |
 | Simulator | deterministic meters | built in | yes |
 
 Every real adapter is implemented against the documentation checked on

@@ -19,3 +19,16 @@
   was found. Monitor/import only.
 - 2026-12-22: Dashboard is loopback-only; no auth layer in v1. Never expose it
   on a public interface without a reverse proxy and access control.
+- 2026-12-22: OMP is installed in the image pinned to v19.8.9 and acts as the
+  harness for MAR-backed accounts. Its config/keys live in
+  `/data/omp-home/.omp`, with `PI_CODING_AGENT_DIR` set there and `~/.omp`
+  symlinked so both standard OMP and MAR's export script work.
+- 2026-12-22: OMP accounts name a route as `provider/model`; usage is filtered
+  from `omp usage --json --provider <id>` by the model prefix. A balance row
+  without a window is not an expiring allowance and is ignored.
+- 2026-12-22: The GitHub repository picker is server-rendered; it fetches
+  `/user/repos` with the stored token, writes `repos`/`repo_accounts`, and
+  offers `stop scheduling` by removing the allowlist. Tokens never reach the
+  template.
+- 2026-12-22: The container remains in global dry-run after setup. Enabling
+  real OMP dispatch is an explicit later action after paid-fallback review.

@@ -75,7 +75,8 @@ printf '%s\n' "$ZAI_KEY" | autoburn account login zai-1 --key-stdin
 ```
 
 Each account gets `~/.local/share`, `~/.config`, OAuth tokens and model config
-under `/data/accounts/<name>/home`; they survive image upgrades.
+under `/data/accounts/<name>/home`; they survive image upgrades. OMP's
+MAR-managed keys live in `/data/omp-home/.omp`, also persistent.
 
 Use `autoburn shell --account <name>` for an account-scoped interactive shell.
 The container's plain `autoburn sh` opens a shell as the same non-root user.
@@ -124,6 +125,55 @@ GITHUB_CLIENT_ID=... autoburn github login --device
 ```
 
 `doctor` warns when a classic token carries the full `repo` (read/write) scope.
+
+## OMP harness and MAR keys
+
+The image ships OMP pinned to `v19.8.9`. OMP is the harness for accounts whose
+keys MAR manages. MAR is not a proxy: it writes the keys and model settings
+into `/data/omp-home/.omp`, which is a named-volume path, so they survive an
+image upgrade. The standard `~/.omp` path is a symlink to that directory.
+
+Inside the container, apply every active MAR provider key:
+
+```sh
+umask 077
+curl -fsSL "http://mar.nj02.gurov.us/config.sh?memory=on" | sh
+omp config path                       # /data/omp-home/.omp/agent
+omp usage --json --provider zai       # provider usage; no model prompt
+```
+
+The payload writes `agent/.env`, `config.yml`, `models.yml`, the status-line
+extension and the SearXNG/Hindsight settings. Keys are mode 0600. Re-run it
+after MAR rotates a key or an OAuth token expires.
+
+Add an OMP-backed account for one model route. The model *must* be written as
+`provider/model`; usage is filtered to that provider's OMP report:
+
+```sh
+autoburn account add omp --name omp-zai --pool zai \
+  --model zai/glm-5.3-flash --models zai/glm-5.3-flash
+autoburn enable --account omp-zai --yes
+autoburn dry-run on                    # keep dispatch off until you choose repos
+```
+
+OMP can use every key MAR exported, including metered API keys. The
+subscription-only confirmation is intentional: pick a model that is covered
+by the plan and confirm the provider's paid-fallback setting before enabling
+dispatch. OMP jobs run with `omp -p --no-session --approval-mode yolo` and
+`PI_CODING_AGENT_DIR` pointing at the persistent agent directory.
+
+## Repository picker
+
+Open <http://127.0.0.1:8765/repos> after `autoburn github login`. The page lists
+the repositories visible to the stored token (prefer a fine-grained read-only token). For each repository,
+choose the branch and one or more enabled subscriptions, then save. A repository
+with no selected subscriptions is saved but not scheduled. `stop scheduling`
+removes its allowlist without deleting history.
+
+The token is never rendered in the page. The list is fetched on the server
+with the token; the browser only receives names and metadata and never sees a
+clone credential. GitHub returns at most 500 repositories (five pages) per
+load.
 
 ## Repositories, prompts, tasks
 

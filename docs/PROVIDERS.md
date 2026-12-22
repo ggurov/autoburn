@@ -89,6 +89,18 @@ assumes subscription credits, and no integration enables paid overages.
 - **Tested status:** Monitoring and simulation only; dispatch disabled
 - **Still missing:** A documented headless mode and usage interface; live entitlement check
 
+## omp — OMP harness with MAR-exported keys
+
+- **Source:** http://mar.nj02.gurov.us/config.sh and https://omp.sh
+- **Checked:** 2026-12-22
+- **Auth:** MAR writes provider keys, OAuth tokens, models.yml and config.yml into the persistent OMP agent dir; OMP reads them directly
+- **Usage scope:** `omp usage --json --provider <id>`; autoburn filters the report by the account's model prefix and stores each native window (5h, weekly, monthly) in its own unit
+- **Reset semantics:** Provider-reported window resetsAt values; no conversion or shared-window arithmetic
+- **Headless execution:** `omp -p --no-session --approval-mode yolo --model provider/model <prompt>` with PI_CODING_AGENT_DIR under /data
+- **Billing behavior:** The selected model and MAR key determine spend; a metered API key spends API billing. Enable only a subscription-backed model with paid fallback disabled
+- **Tested status:** OMP 19.8.9 installed in the image; MAR config applied inside the container; `omp usage --json --provider zai` confirmed; no model prompt sent
+- **Still missing:** Live headless run with a real model; the UI keeps dispatch in dry-run until explicitly enabled
+
 ## simulator — Local deterministic simulator
 
 - **Source:** autoburn://demo

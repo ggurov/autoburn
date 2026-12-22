@@ -178,3 +178,67 @@ def import_issues(db: DB, settings: Settings, repo_row, label: str = "autoburn")
         )
         created += 1
     return created
+
+
+def _api_headers(token_value: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {_api_token(token_value)}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "autoburn/0.1",
+    }
+
+
+def list_repositories(settings: Settings, *, per_page: int = 100, max_pages: int = 5) -> list[dict]:
+    """List repositories visible to the read-only token.
+
+    Follows the GitHub ``Link`` header for a bounded number of pages. Only the
+    fields the repository picker needs are returned; no clone URL or token is
+    exposed to the template.
+    """
+    token_value = token(settings)
+    if not token_value:
+        raise GitHubError("no GitHub token; run `autoburn github login`")
+    headers = _api_headers(token_value)
+    url = f"{API}/user/repos"
+    params = {
+        "affiliation": "owner,collaborator,organization_member",
+        "sort": "updated",
+        "direction": "desc",
+        "per_page": max(1, min(100, per_page)),
+    }
+    rows: list[dict] = []
+    for _page in range(max(1, max_pages)):
+        response = httpx.get(url, params=params, headers=headers, timeout=30.0)
+        if response.status_code == 401:
+            raise GitHubError("GitHub rejected the stored token; run `autoburn github login` again")
+        if response.status_code == 403:
+            raise GitHubError("GitHub refused the repository list (403); check token scopes")
+        response.raise_for_status()
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("GitHub returned a non-JSON repository list") from exc
+        if not isinstance(payload, list):
+            raise GitHubError("GitHub returned an unexpected repository payload")
+        for item in payload:
+            if not isinstance(item, dict) or not item.get("full_name"):
+                continue
+            permissions = item.get("permissions") if isinstance(item.get("permissions"), dict) else {}
+            rows.append(
+                {
+                    "full_name": str(item["full_name"]),
+                    "private": bool(item.get("private")),
+                    "fork": bool(item.get("fork")),
+                    "archived": bool(item.get("archived")),
+                    "default_branch": str(item.get("default_branch") or "main"),
+                    "html_url": str(item.get("html_url") or ""),
+                    "updated_at": str(item.get("updated_at") or ""),
+                    "push_access": bool(permissions.get("push")),
+                }
+            )
+        link = response.headers.get("link") or ""
+        if 'rel="next"' not in link or not payload:
+            break
+        params = None  # the next URL already carries the query
+        url = link.split(">", 1)[0].split("<", 1)[-1]
+    return rows

@@ -29,6 +29,13 @@ def _env_int(name: str, default: int) -> int:
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("AUTOBURN_DATA", "/data")))
     config_dir: Path = field(default_factory=lambda: Path(os.environ.get("AUTOBURN_CONFIG", "/config")))
+    omp_agent_dir: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("AUTOBURN_OMP_AGENT_DIR")
+            or os.environ.get("PI_CODING_AGENT_DIR")
+            or (Path.home() / ".omp" / "agent")
+        )
+    )
     host: str = "127.0.0.1"
     port: int = 8765
     reserve_percent: float = 0.05
