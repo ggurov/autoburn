@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>findings</h2>
+<table>
+  <tr><th>id</th><th>state</th><th>account</th><th>repo</th><th>file:line</th><th>title</th><th>actions</th></tr>
+  {% for f in findings %}
+    <tr>
+      <td><a href="/jobs/{{ f.job_id }}">{{ f.id }}</a></td>
+      <td>{{ f.state }}</td><td>{{ f.account }}</td><td>{{ f.slug }}</td>
+      <td><code>{{ f.file }}:{{ f.line }}</code></td>
+      <td>{{ f.title }}<div class="muted">{{ f.impact }}</div></td>
+      <td>
+        <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=accepted"><button>accept</button></form>
+        <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=dismissed"><button>dismiss</button></form>
+        <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=duplicate"><button>duplicate</button></form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">no findings yet</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

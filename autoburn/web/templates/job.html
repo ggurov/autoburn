@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>job {{ job.id }} · {{ job.slug }}</h2>
+<p class="muted">
+  account {{ job.account }} · state <span class="row-state-{{ job.state }}">{{ job.state }}</span>
+  · sha <code>{{ job.sha }}</code> · prompt {{ job.prompt_name }} v{{ job.prompt_version }}
+  · attempt {{ job.attempt }}
+</p>
+{% if job.error %}<div class="notice bad">{{ job.error }}</div>{% endif %}
+<p>
+  {% if job.state in ("queued", "reserved") %}
+    <form class="inline" method="post" action="/jobs/{{ job.id }}/cancel"><button>cancel</button></form>
+  {% endif %}
+  {% if job.state in ("interrupted", "failed") %}
+    <form class="inline" method="post" action="/jobs/{{ job.id }}/resume"><button>resume one attempt</button></form>
+  {% endif %}
+  {% if job.state in ("interrupted", "failed") %}
+    <form class="inline" method="post" action="/jobs/{{ job.id }}/release"><button>release reservations</button></form>
+  {% endif %}
+</p>
+
+<h3>usage delta</h3>
+<pre>{{ job.usage_delta_json or "{}" }}</pre>
+
+<h3>reservations</h3>
+<table>
+  <tr><th>window</th><th>amount</th><th>unit</th><th>state</th><th>note</th></tr>
+  {% for r in reservations %}
+    <tr><td>{{ r.kind }}</td><td>{{ r.amount }}</td><td>{{ r.unit }}</td><td>{{ r.state }}</td><td>{{ r.note or "" }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">none</td></tr>
+  {% endfor %}
+</table>
+
+<h3>findings</h3>
+<table>
+  <tr><th>id</th><th>state</th><th>file:line</th><th>title</th><th>impact</th><th>evidence</th><th>actions</th></tr>
+  {% for f in findings %}
+    <tr><td>{{ f.id }}</td><td>{{ f.state }}</td><td><code>{{ f.file }}:{{ f.line }}</code></td>
+        <td>{{ f.title }}</td><td>{{ f.impact }}</td><td><pre>{{ f.evidence }}</pre></td>
+        <td>
+          <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=accepted"><button>accept</button></form>
+          <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=dismissed"><button>dismiss</button></form>
+          <form class="inline" method="post" action="/findings/{{ f.id }}/state?value=duplicate"><button>duplicate</button></form>
+        </td></tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">no findings (zero is a valid result)</td></tr>
+  {% endfor %}
+</table>
+
+<h3>checks</h3>
+<table>
+  <tr><th>state</th><th>command</th><th>exit</th><th>output</th></tr>
+  {% for c in checks %}
+    <tr><td>{{ c.state }}</td><td><code>{{ c.command }}</code></td><td>{{ c.exit_code }}</td>
+        <td><pre>{{ c.output }}</pre></td></tr>
+  {% else %}
+    <tr><td colspan="4" class="muted">checks were not run</td></tr>
+  {% endfor %}
+</table>
+
+<h3>diff</h3>
+<pre>{{ diff or "(no diff)" }}</pre>
+
+<h3>artifacts</h3>
+<table>
+  <tr><th>kind</th><th>path</th><th>sha256</th></tr>
+  {% for a in artifacts %}<tr><td>{{ a.kind }}</td><td><code>{{ a.path }}</code></td><td><code>{{ a.sha256[:16] }}</code></td></tr>
+  {% else %}<tr><td colspan="3" class="muted">none</td></tr>{% endfor %}
+</table>
+{% endblock %}

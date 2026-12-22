@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ account.name }} · {{ account.provider }}</h2>
+<p class="muted">pool {{ account.pool_name }} · model {{ account.model }} · home {{ account.home_dir }}</p>
+<p>
+  enabled {{ "yes" if account.enabled else "no" }} · opted in {{ "yes" if account.opt_in else "no" }}
+  · paused {{ "yes" if account.paused else "no" }} · usage {{ account.last_usage_status or "-" }}
+</p>
+{% if account.last_usage_error %}<div class="notice warn">{{ account.last_usage_error }}</div>{% endif %}
+{% for item in windows %}
+  <div class="panel">
+    <h3>{{ item.window.kind }} <span class="muted">{{ item.window.unit }}</span></h3>
+    <table>
+      <tr><th>time</th><th>used</th><th>remaining</th><th>limit</th><th>source</th></tr>
+      {% for row in item.history %}
+        <tr><td>{{ row.ts }}</td><td>{{ row.used|fmt }}</td><td>{{ row.remaining|fmt }}</td>
+            <td>{{ row.limit_amount|fmt }}</td><td>{{ row.source }}</td></tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">no readings</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+{% else %}
+  <p class="muted">no windows configured for this pool</p>
+{% endfor %}
+{% endblock %}

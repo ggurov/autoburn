@@ -1,0 +1,1 @@
+- 2026-12-22: Built autoburn v1 (scheduler, providers, CLI, dashboard, demo), verified 33 tests + Compose + 17/17 demo scenarios, logged 4 wolf bugs, ready for live provider verification.

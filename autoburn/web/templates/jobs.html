@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>jobs</h2>
+<table>
+  <tr><th>id</th><th>repo</th><th>account</th><th>state</th><th>prompt</th><th>sha</th><th>findings</th><th>finished</th></tr>
+  {% for job in jobs %}
+    <tr><td><a href="/jobs/{{ job.id }}">{{ job.id }}</a></td><td>{{ job.slug }}</td>
+        <td>{{ job.account }}</td><td class="row-state-{{ job.state }}">{{ job.state }}</td>
+        <td>{{ job.prompt_name }} v{{ job.prompt_version }}</td>
+        <td><code>{{ (job.sha or "")[:12] }}</code></td><td>{{ job.findings_count }}</td>
+        <td>{{ job.finished_at or "-" }}</td></tr>
+  {% else %}
+    <tr><td colspan="8" class="muted">no jobs</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

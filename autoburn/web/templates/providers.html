@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>provider matrix</h2>
+<p class="muted">Checked 2026-12-22. A provider reading is not a prompt; no model request is sent to read usage.</p>
+{% for row in matrix %}
+  <div class="panel">
+    <h3>{{ row.id }} — {{ row.plan }}</h3>
+    <p><span class="k">Source</span> <a href="{{ row.source }}">{{ row.source }}</a></p>
+    <p><span class="k">Auth</span> {{ row.auth }}</p>
+    <p><span class="k">Usage scope</span> {{ row.usage }}</p>
+    <p><span class="k">Reset semantics</span> {{ row.reset }}</p>
+    <p><span class="k">Headless execution</span> {{ row.headless }}</p>
+    <p><span class="k">Billing</span> {{ row.billing }}</p>
+    <p><span class="k">Tested</span> {{ row.tested }}</p>
+    <p><span class="k">Still missing</span> {{ row.missing }}</p>
+  </div>
+{% endfor %}
+{% endblock %}

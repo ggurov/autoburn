@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+{% if plan_error %}
+<div class="notice bad">plan error: {{ plan_error }}</div>
+{% endif %}
+<div class="panel">
+  <div class="grid">
+    {% for key, value in counts.items() %}
+      <div><span class="k">{{ key }}</span><br><strong>{{ value }}</strong></div>
+    {% endfor %}
+  </div>
+  <form class="inline" method="post" action="/controls/pause"><button>pause all</button></form>
+  <form class="inline" method="post" action="/controls/resume"><button>resume all</button></form>
+  <form class="inline" method="post" action="/controls/dry-run?value={{ 'off' if dry_run else 'on' }}">
+    <button>{{ 'turn dry-run off' if dry_run else 'turn dry-run on' }}</button>
+  </form>
+</div>
+
+<h2>subscriptions</h2>
+{% for item in decisions %}
+  {% set d = item.decision %}
+  <div class="panel">
+    <h3>
+      {{ d.account_name }} · {{ d.provider }} · <span class="muted">{{ d.model }}</span>
+      <span class="badge state-{{ d.state }}">{{ d.state }}</span>
+    </h3>
+    <div class="muted">pool {{ d.pool_name }} · next start {{ d.next_start or "-" }} · latest safe start {{ d.latest_start or "-" }}</div>
+    <div>{{ d.reason }}</div>
+    <div class="windows">
+      {% for w in item.windows %}
+        <div class="window">
+          <strong>{{ w.kind }}</strong>
+          <span class="muted">{{ w.unit }}</span>
+          · {{ w.bar|safe }}
+          · forecast {{ w.forecast|fmt }} ({{ w.forecast_basis }})
+          · reserve {{ w.reserve|fmt }} · committed {{ w.committed|fmt }}
+          · headroom {{ w.headroom|fmt }} · {{ w.jobs_fit }} job(s) fit
+          · cost/job {{ w.cost|fmt }}
+          {% if w.forecast_note %}<br><span class="k">forecast basis</span> {{ w.forecast_note }}{% endif %}
+          <br>
+          <span class="k">reset</span> {{ w.reset_at|ago(now) }}
+          <span class="k">start by</span> {{ w.latest_start or "-" }}
+          <span class="k">projected waste</span> {{ w.projected_waste|fmt }}
+          <span class="spark">{{ w.spark|safe }}</span>
+        </div>
+      {% endfor %}
+      {% if not item.windows %}<div class="muted">no allowance windows configured</div>{% endif %}
+    </div>
+  </div>
+{% else %}
+  <p class="muted">No enabled accounts. Run <code>autoburn account add</code> and <code>autoburn enable --account …</code>.</p>
+{% endfor %}
+
+{% if plan_notes %}
+<div class="panel"><h3>plan notes</h3>
+  {% for note in plan_notes %}<div class="muted">· {{ note }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<h2>active and queued</h2>
+<table>
+  <tr><th>id</th><th>repo</th><th>account</th><th>state</th><th>prompt</th><th>sha</th></tr>
+  {% for job in active + queued %}
+    <tr><td><a href="/jobs/{{ job.id }}">{{ job.id }}</a></td><td>{{ job.slug }}</td>
+        <td>{{ job.account }}</td><td class="row-state-{{ job.state }}">{{ job.state }}</td>
+        <td>{{ job.prompt_name }} v{{ job.prompt_version }}</td><td><code>{{ (job.sha or "")[:12] }}</code></td></tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">nothing queued or running</td></tr>
+  {% endfor %}
+</table>
+
+<h2>recent jobs</h2>
+<table>
+  <tr><th>id</th><th>repo</th><th>account</th><th>state</th><th>findings</th><th>finished</th></tr>
+  {% for job in recent %}
+    <tr><td><a href="/jobs/{{ job.id }}">{{ job.id }}</a></td><td>{{ job.slug }}</td>
+        <td>{{ job.account }}</td><td class="row-state-{{ job.state }}">{{ job.state }}</td>
+        <td>{{ job.findings_count }}</td><td>{{ job.finished_at or "-" }}</td></tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">no jobs yet</td></tr>
+  {% endfor %}
+</table>
+
+<h2>open findings</h2>
+<table>
+  <tr><th>id</th><th>account</th><th>file:line</th><th>title</th><th>state</th></tr>
+  {% for f in findings %}
+    <tr><td><a href="/jobs/{{ f.job_id }}">{{ f.id }}</a></td><td>{{ f.account }}</td>
+        <td><code>{{ f.file }}:{{ f.line }}</code></td><td>{{ f.title }}</td>
+        <td><a href="/findings">{{ f.state }}</a></td></tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">no open findings</td></tr>
+  {% endfor %}
+</table>
+
+{% if accepted_by_account %}
+<h2>accepted work per subscription</h2>
+<table>
+  <tr><th>account</th><th>accepted</th></tr>
+  {% for row in accepted_by_account %}<tr><td>{{ row.account }}</td><td>{{ row.accepted }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements-dev.txt && pip install -e .
+      - name: Unit and integration tests
+        run: python -m pytest -q
+      - name: CLI smoke
+        run: |
+          export AUTOBURN_DATA="$RUNNER_TEMP/ab-data" AUTOBURN_CONFIG="$PWD/config"
+          autoburn init
+          autoburn account add simulator --name sim-1 --pool smoke
+          autoburn doctor --json > /dev/null
+          autoburn plan --explain
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start Compose
+        run: docker compose up -d --build
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8765/healthz >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Dashboard smoke
+        run: curl -fsS http://127.0.0.1:8765/ | grep -q "autoburn"
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v

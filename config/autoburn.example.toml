@@ -1,0 +1,298 @@
+# autoburn example configuration.
+#
+# Copy to /config/autoburn.toml (or run `autoburn init` in a fresh install) and
+# edit. Every credential is a *reference*: env:NAME or file:/path/inside/the/container.
+# Never paste a raw key into this file. `autoburn config import` rejects values
+# that do not look like references.
+#
+# Units are native provider units. Do not convert percentages to tokens or
+# credits without a documented conversion.
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[accounting]
+reserve_percent = 0.05          # default reserve per window
+stale_after_minutes = 120       # older readings pause dispatch
+stop_before_reset_minutes = 5   # never start a job this close to a reset
+lookback_days = 14              # interactive-usage forecast window
+cold_start_fraction = 0.35      # conservative demand before enough samples
+margin_minutes = 10             # scheduling safety margin
+default_duration_minutes = 15
+poll_seconds = 300
+jitter_seconds = 30
+max_concurrent_per_pool = 1
+job_timeout_minutes = 45
+max_turns = 24
+
+[demo]
+clock_scale = 60                # demo: one real second = one virtual minute
+
+# ---------------------------------------------------------------------------
+# Pools: the shared allowance. Accounts on the same pool never double-count it.
+# ---------------------------------------------------------------------------
+
+[[pool]]
+name = "cc-command-1"
+provider = "command-code"
+
+[[pool]]
+name = "cc-command-2"
+provider = "command-code"
+# If both Command Code logins are members of one shared plan, point both accounts
+# at ONE pool instead (e.g. name = "cc-shared") so capacity is not counted twice.
+
+[[pool]]
+name = "opencode-go"
+provider = "opencode"
+
+[[pool]]
+name = "claude-pro"
+provider = "claude"
+
+[[pool]]
+name = "codex-chatgpt"
+provider = "codex"
+
+[[pool]]
+name = "cursor-x"
+provider = "cursor"
+
+[[pool]]
+name = "zai-coding"
+provider = "zai"
+
+[[pool]]
+name = "gemini-ai"
+provider = "gemini"
+
+# ---------------------------------------------------------------------------
+# Eight subscriptions: two Command Code accounts + one of each other provider.
+# `models` is the editable allowlist; `model` is the default.
+# ---------------------------------------------------------------------------
+
+[[account]]
+name = "command-1"
+provider = "command-code"
+harness = "cmd"
+model = "glm-5.4"
+pool = "cc-command-1"
+key_ref = "file:/data/secrets/command-1.key"
+models = ["glm-5.4", "deepseek-v4.1-flash", "claude-opus-4.5"]
+
+[[account]]
+name = "command-2"
+provider = "command-code"
+harness = "cmd"
+model = "glm-5.4"
+pool = "cc-command-2"
+key_ref = "file:/data/secrets/command-2.key"
+models = ["glm-5.4", "deepseek-v4.1-flash"]
+
+[[account]]
+name = "opencode-1"
+provider = "opencode"
+harness = "opencode"
+model = "opencode/grok-code"
+pool = "opencode-go"
+key_ref = "file:/data/secrets/opencode-1.key"
+models = ["opencode/grok-code", "opencode/kimi-k3", "opencode/glm-5.4"]
+
+[[account]]
+name = "claude-1"
+provider = "claude"
+harness = "claude"
+model = "sonnet"
+pool = "claude-pro"
+# claude.ai login is stored in the account home; no key reference is needed.
+models = ["sonnet", "opus"]
+
+[[account]]
+name = "codex-1"
+provider = "codex"
+harness = "codex-app-server"
+model = "gpt-6.1-codex"
+pool = "codex-chatgpt"
+# ChatGPT OAuth is stored in the account home.
+models = ["gpt-6.1-codex", "gpt-6.1-sol"]
+
+[[account]]
+name = "cursor-1"
+provider = "cursor"
+harness = "grok"
+model = "grok-4.7"
+pool = "cursor-x"
+# The X Subscription contains Cursor, Grok Build and Grok apps.
+models = ["grok-4.7", "composer-2.5"]
+
+[[account]]
+name = "zai-1"
+provider = "zai"
+harness = "claude"
+model = "glm-5.4"
+pool = "zai-coding"
+key_ref = "file:/data/secrets/zai-1.key"
+models = ["glm-5.4", "glm-5.3-flash"]
+
+[[account]]
+name = "gemini-1"
+provider = "gemini"
+harness = "antigravity"
+model = "gemini-3-pro"
+pool = "gemini-ai"
+# Google sign-in lives in the Antigravity CLI profile.
+models = ["gemini-3-pro"]
+
+# ---------------------------------------------------------------------------
+# Windows: current reset time is replaced by the first provider reading.
+# `unit` is the provider's native unit for that window (credits, percent, ...).
+# `default_job_cost` is only a cold-start estimate; measured job stats win.
+# ---------------------------------------------------------------------------
+
+[[window]]
+pool = "cc-command-1"
+kind = "monthly"
+unit = "credits"
+limit = 10
+reset_at = "2027-01-01T00:00:00Z"
+reset_interval_hours = 720
+default_job_cost = 2
+
+[[window]]
+pool = "cc-command-1"
+kind = "5h"
+unit = "credits"
+limit = 3
+reset_at = "2026-12-22T18:00:00Z"
+reset_interval_hours = 5
+default_job_cost = 2
+
+[[window]]
+pool = "cc-command-1"
+kind = "weekly"
+unit = "credits"
+limit = 6
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 2
+
+[[window]]
+pool = "cc-command-2"
+kind = "monthly"
+unit = "credits"
+limit = 10
+reset_at = "2027-01-01T00:00:00Z"
+reset_interval_hours = 720
+default_job_cost = 2
+
+[[window]]
+pool = "opencode-go"
+kind = "monthly"
+unit = "percent"
+limit = 100
+reset_at = "2027-01-01T00:00:00Z"
+reset_interval_hours = 720
+default_job_cost = 5
+
+[[window]]
+pool = "opencode-go"
+kind = "5h"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-22T18:00:00Z"
+reset_interval_hours = 5
+default_job_cost = 5
+
+[[window]]
+pool = "opencode-go"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+[[window]]
+pool = "claude-pro"
+kind = "5h"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-22T18:00:00Z"
+reset_interval_hours = 5
+default_job_cost = 5
+
+[[window]]
+pool = "claude-pro"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+[[window]]
+pool = "codex-chatgpt"
+kind = "5h"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-22T18:00:00Z"
+reset_interval_hours = 5
+default_job_cost = 5
+
+[[window]]
+pool = "codex-chatgpt"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+[[window]]
+pool = "cursor-x"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+[[window]]
+pool = "zai-coding"
+kind = "5h"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-22T18:00:00Z"
+reset_interval_hours = 5
+default_job_cost = 5
+
+[[window]]
+pool = "zai-coding"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+[[window]]
+pool = "gemini-ai"
+kind = "weekly"
+unit = "percent"
+limit = 100
+reset_at = "2026-12-28T00:00:00Z"
+reset_interval_hours = 168
+default_job_cost = 5
+
+# ---------------------------------------------------------------------------
+# Repositories and the account/model allowlist. Read-only by default.
+# ---------------------------------------------------------------------------
+
+[[repo]]
+slug = "owner/repo"
+ref = "main"
+accounts = ["opencode-1", "command-1"]
+models = ["opencode/grok-code"]
+checks = ["python -m pytest -q"]
+prompts = ["review-regressions", "missing-tests", "docs-vs-code"]

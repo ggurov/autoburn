@@ -1,0 +1,37 @@
+services:
+  autoburn:
+    build:
+      context: .
+      args:
+        AUTOBURN_UID: ${AUTOBURN_UID:-1000}
+        AUTOBURN_GID: ${AUTOBURN_GID:-1000}
+    image: autoburn:local
+    container_name: autoburn
+    restart: unless-stopped
+    init: true
+    ports:
+      # Dashboard is published on host loopback only.
+      - "127.0.0.1:${AUTOBURN_PORT:-8765}:8765"
+    volumes:
+      - autoburn-data:/data
+      - ./config:/config
+    environment:
+      AUTOBURN_DATA: /data
+      AUTOBURN_CONFIG: /config
+      AUTOBURN_HOST: 0.0.0.0
+      AUTOBURN_PORT: "8765"
+      TZ: UTC
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    # Never mount /var/run/docker.sock here. Jobs run without it by design.
+
+volumes:
+  autoburn-data:

@@ -1,0 +1,23 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Local runtime state (inside the container this lives on the /data volume)
+data/
+config/autoburn.toml
+config/secrets/
+*.db
+*.db-wal
+*.db-shm
+
+# Wolf runtime state is ignored inside .wolf/.gitignore; nothing else to hide here.
