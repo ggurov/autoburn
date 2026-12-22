@@ -1,5 +1,7 @@
 # autoburn
 
+[![CI](https://github.com/ggurov/autoburn/actions/workflows/ci.yml/badge.svg)](https://github.com/ggurov/autoburn/actions/workflows/ci.yml)
+
 Turn the included allowance of LLM subscriptions into reviewable work on your
 GitHub repositories before it resets. Interactive work comes first; capacity is
 left unused when there is no worthwhile work.
