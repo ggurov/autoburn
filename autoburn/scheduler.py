@@ -194,7 +194,7 @@ class Scheduler:
             windows = self.db.q(
                 "SELECT * FROM windows WHERE pool_id = ? ORDER BY id", (int(account["pool_id"]),)
             )
-            if not windows:
+            if not windows and not provider.supports_usage:
                 errors.append(f"{account['name']}: no windows configured")
                 continue
             if not provider.supports_usage:

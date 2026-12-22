@@ -90,6 +90,18 @@ MATRIX = [
         "missing": "A documented headless mode and usage interface; live entitlement check",
     },
     {
+        "id": "omp",
+        "plan": "OMP harness with MAR-exported keys",
+        "source": "http://mar.nj02.gurov.us/config.sh and https://omp.sh",
+        "auth": "MAR writes provider keys, OAuth tokens, models.yml and config.yml into the persistent OMP agent dir; OMP reads them directly",
+        "usage": "`omp usage --json --provider <id>`; autoburn filters the report by the account's model prefix and stores each native window (5h, weekly, monthly) in its own unit",
+        "reset": "Provider-reported window resetsAt values; no conversion or shared-window arithmetic",
+        "headless": "`omp -p --no-session --approval-mode yolo --model provider/model <prompt>` with PI_CODING_AGENT_DIR under /data",
+        "billing": "The selected model and MAR key determine spend; a metered API key spends API billing. Enable only a subscription-backed model with paid fallback disabled",
+        "tested": "OMP 19.8.9 installed in the image; MAR config applied inside the container; `omp usage --json --provider zai` confirmed; no model prompt sent",
+        "missing": "Live headless run with a real model; the UI keeps dispatch in dry-run until explicitly enabled",
+    },
+    {
         "id": "simulator",
         "plan": "Local deterministic simulator",
         "source": "autoburn://demo",

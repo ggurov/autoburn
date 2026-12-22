@@ -88,6 +88,18 @@ a prompt hash as artifacts. Findings are reviewable only when they have file,
 line and evidence; otherwise they are stored as `needs_evidence`. The UI
 distinguishes checks as `pass`, `fail` or `unrun`; zero findings is valid.
 
+## OMP execution harness
+
+The image ships OMP pinned to `v19.8.9`. MAR writes the provider keys,
+`models.yml` and `config.yml` into `/data/omp-home/.omp` (persistent volume);
+the container home has a symlink so the standard `~/.omp` path resolves there.
+An `omp` account names one route as `provider/model`. Usage comes from
+`omp usage --json --provider <id>`, filtered to the provider implied by that
+model prefix; execution is `omp -p --no-session --approval-mode yolo --model
+<provider/model> <prompt>` with `PI_CODING_AGENT_DIR` pointing at the persistent
+agent dir. The repository picker writes the same `repos` and `repo_accounts`
+rows as `autoburn repo add`; it never receives the GitHub token.
+
 ## Real providers
 
 `autoburn/providers/` has one class per integration with separate

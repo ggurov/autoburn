@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
+from .. import github as github_mod
 from .. import queueing
 from ..config import Settings
 from ..db import DB
@@ -174,6 +175,119 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             }
         )
         return templates.TemplateResponse(request, "dashboard.html", ctx)
+
+    @app.get("/repos", response_class=HTMLResponse)
+    def repos_page(request: Request):
+        ctx, database, _ = context(request)
+        login_row = github_mod.load_token(settings) or {}
+        configured = {
+            row["slug"]: row
+            for row in database.q(
+                "SELECT r.*, (SELECT COUNT(*) FROM repo_accounts ra WHERE ra.repo_id = r.id) AS account_count "
+                "FROM repos r ORDER BY r.slug"
+            )
+        }
+        accounts = database.q(
+            "SELECT a.*, p.name AS pool_name FROM accounts a JOIN pools p ON p.id = a.pool_id "
+            "WHERE a.enabled = 1 ORDER BY a.name"
+        )
+        repo_accounts: dict[str, list[str]] = {}
+        for row in database.q(
+            "SELECT r.slug, a.name FROM repo_accounts ra JOIN repos r ON r.id = ra.repo_id "
+            "JOIN accounts a ON a.id = ra.account_id ORDER BY r.slug, a.name"
+        ):
+            repo_accounts.setdefault(str(row["slug"]), []).append(str(row["name"]))
+        repos = []
+        error = None
+        if login_row.get("token"):
+            try:
+                repos = github_mod.list_repositories(settings)
+            except github_mod.GitHubError as exc:
+                error = str(exc)
+            except Exception as exc:  # noqa: BLE001
+                error = f"{type(exc).__name__}: {exc}"
+        ctx.update(
+            {
+                "github_login": login_row.get("login"),
+                "github_connected": bool(login_row.get("token")),
+                "github_repos": repos,
+                "github_error": error,
+                "configured": configured,
+                "repo_accounts": repo_accounts,
+                "accounts": accounts,
+                "saved": request.query_params.get("saved"),
+                "error": request.query_params.get("error"),
+            }
+        )
+        return templates.TemplateResponse(request, "repos.html", ctx)
+
+    @app.post("/repos/select")
+    async def select_repos(request: Request):
+        database = db()
+        form = await request.form()
+        slugs = [str(item).strip() for item in form.getlist("repos") if str(item).strip()]
+        replace = str(form.get("replace") or "") == "on"
+        if not slugs:
+            return RedirectResponse(url="/repos?error=Select%20at%20least%20one%20repository", status_code=303)
+        if len(slugs) > 25:
+            return RedirectResponse(url="/repos?error=Select%20at%20most%2025%20repositories%20at%20once", status_code=303)
+        accounts = database.q("SELECT * FROM accounts WHERE enabled = 1 ORDER BY name")
+        by_name = {row["name"]: row for row in accounts}
+        now = iso(utc_now())
+        saved = 0
+        skipped = []
+        for slug in slugs:
+            if (
+                "/" not in slug
+                or slug.startswith("/")
+                or slug.endswith("/")
+                or any(char.isspace() for char in slug)
+                or ".." in slug
+            ):
+                skipped.append(slug)
+                continue
+            ref = str(form.get(f"ref:{slug}") or "main").strip()[:120] or "main"
+            if ref.startswith("-") or any(char.isspace() for char in ref):
+                ref = "main"
+            existing = database.one("SELECT * FROM repos WHERE slug = ?", (slug,))
+            if existing:
+                repo_id = int(existing["id"])
+                database.save("UPDATE repos SET default_ref = ? WHERE id = ?", (ref, repo_id))
+            else:
+                repo_id = database.save(
+                    "INSERT INTO repos(slug, default_ref, local_path, read_only, checks_json, "
+                    "prompts_json, created_at) VALUES (?, ?, NULL, 1, '[]', ?, ?)",
+                    (slug, ref, json.dumps(["review-regressions", "missing-tests", "docs-vs-code"]), now),
+                )
+            selected = [
+                str(item)
+                for item in form.getlist(f"accounts:{slug}")
+                if str(item) in by_name
+            ]
+            if replace:
+                database.save("DELETE FROM repo_accounts WHERE repo_id = ?", (repo_id,))
+            for name in selected:
+                account = by_name[name]
+                database.save(
+                    "INSERT OR REPLACE INTO repo_accounts(repo_id, account_id, model) VALUES (?, ?, ?)",
+                    (repo_id, int(account["id"]), account["model"]),
+                )
+            saved += 1
+        message = f"saved={saved}"
+        if skipped:
+            message += "&error=" + quote("Skipped invalid repository name(s): " + ", ".join(skipped))
+        return RedirectResponse(url="/repos?" + message, status_code=303)
+
+    @app.post("/repos/{repo_id}/disable")
+    def disable_repo(repo_id: int, request: Request):
+        database = db()
+        if not database.one("SELECT id FROM repos WHERE id = ?", (repo_id,)):
+            raise HTTPException(status_code=404, detail="repository not found")
+        database.save("DELETE FROM repo_accounts WHERE repo_id = ?", (repo_id,))
+        return RedirectResponse(
+            url=f"/repos?saved=0&error={quote('Repository scheduling disabled')}",
+            status_code=303,
+        )
 
     @app.get("/findings", response_class=HTMLResponse)
     def findings_page(request: Request):

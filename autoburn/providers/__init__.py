@@ -9,6 +9,7 @@ from .command_code import CommandCodeProvider
 from .cursor import CursorProvider
 from .gemini import GeminiProvider
 from .opencode import OpenCodeProvider
+from .omp import OmpProvider
 from .simulator import SimulatorProvider
 from .zai import ZaiProvider
 
@@ -23,6 +24,7 @@ _PROVIDERS: dict[str, Provider] = {
         CursorProvider(),
         ZaiProvider(),
         GeminiProvider(),
+        OmpProvider(),
     ]
 }
 
@@ -38,6 +40,7 @@ ALIASES = {
     "antigravity": "gemini",
     "grok": "cursor",
     "opencode-go": "opencode",
+    "omp-harness": "omp",
 }
 
 

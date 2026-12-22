@@ -10,11 +10,21 @@ ENV PYTHONUNBUFFERED=1 \
     AUTOBURN_CONFIG=/config \
     AUTOBURN_BUNDLED_PROMPTS=/opt/autoburn/config/prompts \
     AUTOBURN_EXAMPLE_CONFIG=/opt/autoburn/config/autoburn.example.toml \
+    AUTOBURN_OMP_HOME=/data/omp-home \
+    AUTOBURN_OMP_AGENT_DIR=/data/omp-home/.omp/agent \
+    PI_CODING_AGENT_DIR=/data/omp-home/.omp/agent \
     HOME=/home/autoburn
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates tini \
+    && apt-get install -y --no-install-recommends git ca-certificates curl openssl tini \
     && rm -rf /var/lib/apt/lists/*
+
+# OMP is the execution harness for MAR-backed accounts. Pin the release so an
+# image rebuild is reproducible; the installer verifies the signed manifest.
+RUN curl -fsSL --retry 3 --connect-timeout 15 https://omp.sh/install -o /tmp/omp-install.sh \
+    && PI_INSTALL_DIR=/usr/local/bin sh /tmp/omp-install.sh --binary --ref v19.8.9 \
+    && rm -f /tmp/omp-install.sh \
+    && omp --version
 
 WORKDIR /opt/autoburn
 COPY requirements.txt ./
